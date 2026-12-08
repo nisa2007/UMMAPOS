@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.List;
+import model.MetodeBayar;
 import model.ProdukTerlaris;
 import model.RingkasanLaporan;
 import util.Format;
@@ -44,6 +45,9 @@ public class KontrolLaporan {
         sb.append("Total penjualan   : ").append(Format.rupiah(r.getTotalPenjualan())).append("\n");
         sb.append("Potongan promo    : ").append(Format.rupiah(r.getTotalDiskon())).append("\n");
         sb.append("Jumlah transaksi  : ").append(r.getJumlahTransaksi()).append("\n");
+        for (MetodeBayar m : MetodeBayar.values()) {
+            sb.append(String.format("%-18s: ", "Via " + m.getLabel())).append(Format.rupiah(r.totalMetode(m))).append("\n");
+        }
         sb.append("Promo diklaim     : ").append(r.getPromoDiklaim()).append("\n\n");
         sb.append("Produk terlaris:\n");
         int no = 1;
@@ -61,6 +65,9 @@ public class KontrolLaporan {
         sb.append("Total Penjualan;").append(r.getTotalPenjualan()).append("\n");
         sb.append("Potongan Promo;").append(r.getTotalDiskon()).append("\n");
         sb.append("Jumlah Transaksi;").append(r.getJumlahTransaksi()).append("\n");
+        for (MetodeBayar m : MetodeBayar.values()) {
+            sb.append("Via ").append(m.getLabel()).append(';').append(r.totalMetode(m)).append("\n");
+        }
         sb.append("Promo Diklaim;").append(r.getPromoDiklaim()).append("\n\n");
         sb.append("Produk Terlaris;Jumlah Terjual\n");
         for (ProdukTerlaris p : terlaris(dari, sampai)) {

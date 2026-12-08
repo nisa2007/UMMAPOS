@@ -3,6 +3,7 @@ package tampilan;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagLayout;
 import java.util.function.Consumer;
@@ -60,7 +61,13 @@ public class JendelaLogin extends JFrame {
         tombolMasuk.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
         tombolMasuk.setPreferredSize(new Dimension(100, 46));
 
-        kartu.add(logo);
+        // logo di tengah kartu; kolom lain tetap rata kiri
+        JPanel barisLogo = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        barisLogo.setOpaque(false);
+        barisLogo.setAlignmentX(Component.LEFT_ALIGNMENT);
+        barisLogo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 92));
+        barisLogo.add(logo);
+        kartu.add(barisLogo);
         kartu.add(Box.createVerticalStrut(14));
         kartu.add(judul);
         kartu.add(sub);

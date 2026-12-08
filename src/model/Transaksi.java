@@ -14,12 +14,21 @@ public class Transaksi {
     private final List<ItemKeranjang> item;
     private final int diskon;
     private final String namaPromo;
+    private final MetodeBayar metode;
+    private final Integer uangDiterima; // hanya untuk TUNAI
 
     public Transaksi(Integer idPelanggan, int idPengguna, List<ItemKeranjang> item) {
         this(idPelanggan, idPengguna, item, 0, null);
     }
 
     public Transaksi(Integer idPelanggan, int idPengguna, List<ItemKeranjang> item, int diskon, String namaPromo) {
+        this(idPelanggan, idPengguna, item, diskon, namaPromo, MetodeBayar.TUNAI, null);
+    }
+
+    public Transaksi(Integer idPelanggan, int idPengguna, List<ItemKeranjang> item, int diskon, String namaPromo,
+            MetodeBayar metode, Integer uangDiterima) {
+        this.metode = metode == null ? MetodeBayar.TUNAI : metode;
+        this.uangDiterima = this.metode == MetodeBayar.TUNAI ? uangDiterima : null;
         this.diskon = diskon;
         this.namaPromo = namaPromo;
         this.idPelanggan = idPelanggan;
@@ -36,6 +45,14 @@ public class Transaksi {
 
     public List<ItemKeranjang> getItem() {
         return Collections.unmodifiableList(item);
+    }
+
+    public MetodeBayar getMetode() { return metode; }
+    public Integer getUangDiterima() { return uangDiterima; }
+
+    /** Kembalian untuk pembayaran tunai; 0 untuk metode lain atau bila uang pas. */
+    public int getKembalian() {
+        return uangDiterima == null ? 0 : Math.max(0, uangDiterima - getTotal());
     }
 
     public int getDiskon() { return diskon; }

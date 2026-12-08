@@ -10,7 +10,10 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import model.MetodeBayar;
 import model.ProdukTerlaris;
 import model.RingkasanLaporan;
 
@@ -52,7 +55,21 @@ public class LaporanDAOMySQL implements LaporanDAO {
                     klaim = rs.getInt(1);
                 }
             }
-            return new RingkasanLaporan(total, jumlah, klaim, diskon);
+            Map<MetodeBayar, Long> perMetode = new EnumMap<MetodeBayar, Long>(MetodeBayar.class);
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT metode_bayar, COALESCE(SUM(total), 0) FROM transaksi "
+                    + "WHERE waktu >= ? AND waktu < ? GROUP BY metode_bayar")) {
+                ps.setTimestamp(1, awal(dari));
+                ps.setTimestamp(2, akhir(sampai));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        MetodeBayar m = MetodeBayar.dari(rs.getString(1));
+                        Long lama = perMetode.get(m);
+                        perMetode.put(m, (lama == null ? 0 : lama) + rs.getLong(2));
+                    }
+                }
+            }
+            return new RingkasanLaporan(total, jumlah, klaim, diskon, perMetode);
         } catch (SQLException e) {
             throw new GalatData("Gagal memuat ringkasan laporan", e);
         }

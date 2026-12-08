@@ -178,6 +178,12 @@ public final class Tema {
             String m = pesan.toLowerCase();
             if (m.contains("unknown column") || m.contains("doesn't exist")) {
                 // petunjuk disesuaikan dengan kolom/tabel yang hilang
+                if (m.contains("metode_bayar") || m.contains("uang_diterima")) {
+                    pesan = pesan + "\n\nJalankan sql/migrasi_metode_bayar.sql di database ummapos\n"
+                            + "(periksa dengan DESCRIBE transaksi;).";
+                    JOptionPane.showMessageDialog(induk, pesan, "UMMAPOS", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
                 boolean promoHarian = m.contains("promo_harian") || m.contains("target_") || m.contains("diskon")
                         || m.contains("nama_promo") || m.contains("'hari'") || m.contains("min_belanja");
                 pesan = pesan + "\n\n" + (promoHarian

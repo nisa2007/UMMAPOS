@@ -28,7 +28,8 @@ public class TransaksiDAOMySQL implements TransaksiDAO {
 
             int idTransaksi = 0;
             try (PreparedStatement ps = c.prepareStatement(
-                    "INSERT INTO transaksi (id_pelanggan, id_pengguna, waktu, total, diskon, nama_promo) VALUES (?,?,?,?,?,?)",
+                    "INSERT INTO transaksi (id_pelanggan, id_pengguna, waktu, total, diskon, nama_promo, metode_bayar, uang_diterima) "
+                    + "VALUES (?,?,?,?,?,?,?,?)",
                     Statement.RETURN_GENERATED_KEYS)) {
                 if (t.getIdPelanggan() == null) {
                     ps.setNull(1, Types.INTEGER);
@@ -43,6 +44,12 @@ public class TransaksiDAOMySQL implements TransaksiDAO {
                     ps.setNull(6, Types.VARCHAR);
                 } else {
                     ps.setString(6, t.getNamaPromo());
+                }
+                ps.setString(7, t.getMetode().name());
+                if (t.getUangDiterima() == null) {
+                    ps.setNull(8, Types.INTEGER);
+                } else {
+                    ps.setInt(8, t.getUangDiterima());
                 }
                 ps.executeUpdate();
                 try (ResultSet rs = ps.getGeneratedKeys()) {

@@ -3,6 +3,7 @@ package util;
 import java.util.ArrayList;
 import java.util.List;
 import model.ItemKeranjang;
+import model.MetodeBayar;
 import model.Pelanggan;
 import model.StatusPromo;
 import model.Transaksi;
@@ -61,6 +62,12 @@ public final class StrukTeks {
             b.add(garis);
         }
         b.add(kiriKanan("TOTAL", Format.rupiah(t.getTotal()), kolom));
+        if (t.getMetode() == MetodeBayar.TUNAI && t.getUangDiterima() != null) {
+            b.add(kiriKanan("Tunai", Format.ribuan(t.getUangDiterima()), kolom));
+            b.add(kiriKanan("Kembali", Format.ribuan(t.getKembalian()), kolom));
+        } else if (t.getMetode() != MetodeBayar.TUNAI) {
+            b.add(kiriKanan("Bayar", t.getMetode().getLabel(), kolom));
+        }
         b.add(garis);
 
         // promo

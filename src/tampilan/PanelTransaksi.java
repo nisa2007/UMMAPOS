@@ -29,6 +29,7 @@ import kontrol.KontrolTransaksi;
 import kontrol.PusatPerubahan;
 import model.ItemKeranjang;
 import model.Kategori;
+import model.MetodeBayar;
 import model.Pelanggan;
 import model.PotonganPromo;
 import model.Produk;
@@ -72,6 +73,14 @@ public class PanelTransaksi extends JPanel {
     private List<String> strukTerakhir;
     private int idStrukTerakhir;
 
+    // pembayaran
+    private final TombolBulat[] tombolMetode = new TombolBulat[MetodeBayar.values().length];
+    private final JPanel barisMetode = new JPanel(new GridLayout(1, MetodeBayar.values().length, 6, 0));
+    private final JPanel panelTunai = new JPanel(new BorderLayout(8, 0));
+    private final KolomBulat kolomUang = new KolomBulat("Uang diterima (kosong = uang pas)");
+    private final JLabel labelKembalian = Tema.label(" ", Font.BOLD, 13, Tema.HIJAU_GELAP);
+    private int totalSaatIni; // disimpan agar tidak menghitung ulang promo di setiap ketikan
+
     public PanelTransaksi(KontrolTransaksi kontrol, KontrolPromo promo, KontrolKategori kategoriKontrol,
             PusatPerubahan pusat) {
         this.kontrol = kontrol;
@@ -85,6 +94,7 @@ public class PanelTransaksi extends JPanel {
         muatProduk();
         segarkanKeranjang();
         segarkanPelanggan();
+        segarkanPembayaran();
         pusat.daftar(PusatPerubahan.Topik.PROMO, this::segarkanPelanggan);
         pusat.daftar(PusatPerubahan.Topik.MENU, this::muatUlangMenu);
         pusat.daftar(PusatPerubahan.Topik.PROMO_HARIAN, this::segarkanKeranjang);
@@ -340,6 +350,54 @@ public class PanelTransaksi extends JPanel {
         barisTotal.add(Tema.label("Total", Font.BOLD, 15, Tema.TEKS), BorderLayout.WEST);
         barisTotal.add(labelTotal, BorderLayout.EAST);
 
+        // --- metode bayar ---
+        JLabel labelBayar = Tema.label("Metode bayar", Font.PLAIN, 12, Tema.TEKS_REDUP);
+        labelBayar.setAlignmentX(Component.LEFT_ALIGNMENT);
+        barisMetode.setOpaque(false);
+        barisMetode.setAlignmentX(Component.LEFT_ALIGNMENT);
+        barisMetode.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        MetodeBayar[] semuaMetode = MetodeBayar.values();
+        for (int i = 0; i < semuaMetode.length; i++) {
+            final MetodeBayar m = semuaMetode[i];
+            TombolBulat t = new TombolBulat(m.getLabel(), TombolBulat.Gaya.SEKUNDER);
+            t.setRadius(12);
+            t.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 6, 8, 6));
+            t.addActionListener(e -> {
+                kontrol.setMetode(m);
+                segarkanPembayaran();
+            });
+            tombolMetode[i] = t;
+            barisMetode.add(t);
+        }
+        kolomUang.setPreferredSize(new Dimension(100, 38));
+        kolomUang.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { segarkanKembalian(); }
+            public void removeUpdate(DocumentEvent e) { segarkanKembalian(); }
+            public void changedUpdate(DocumentEvent e) { segarkanKembalian(); }
+        });
+        TombolBulat pas = new TombolBulat("Uang Pas", TombolBulat.Gaya.OUTLINE);
+        pas.setRadius(12);
+        pas.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        pas.addActionListener(e -> kolomUang.setText(totalSaatIni > 0 ? String.valueOf(totalSaatIni) : ""));
+        panelTunai.setOpaque(false);
+        panelTunai.setAlignmentX(Component.LEFT_ALIGNMENT);
+        panelTunai.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        panelTunai.add(kolomUang, BorderLayout.CENTER);
+        panelTunai.add(pas, BorderLayout.EAST);
+        labelKembalian.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel panelBayar = new JPanel();
+        panelBayar.setOpaque(false);
+        panelBayar.setLayout(new BoxLayout(panelBayar, BoxLayout.Y_AXIS));
+        panelBayar.setBorder(new EmptyBorder(0, 0, 8, 0));
+        panelBayar.add(labelBayar);
+        panelBayar.add(Box.createVerticalStrut(4));
+        panelBayar.add(barisMetode);
+        panelBayar.add(Box.createVerticalStrut(6));
+        panelBayar.add(panelTunai);
+        panelBayar.add(Box.createVerticalStrut(4));
+        panelBayar.add(labelKembalian);
+
         JPanel tombol = new JPanel(new GridLayout(1, 2, 10, 0));
         tombol.setOpaque(false);
         tombolSimpan.setPreferredSize(new Dimension(10, 44));
@@ -349,7 +407,7 @@ public class PanelTransaksi extends JPanel {
         tombol.add(tombolBatal);
         tombol.add(tombolSimpan);
 
-        for (JComponent c : new JComponent[] {barisJumlah, barisSubtotal, barisPromo, barisTotal, tombol}) {
+        for (JComponent c : new JComponent[] {barisJumlah, barisSubtotal, barisPromo, barisTotal, panelBayar, tombol}) {
             c.setAlignmentX(Component.LEFT_ALIGNMENT);
             bawah.add(c);
         }
@@ -385,9 +443,11 @@ public class PanelTransaksi extends JPanel {
             labelNamaPromo.setText(potongan.getNama());
             labelNilaiPromo.setText("-" + Format.rupiah(potongan.getJumlah()));
         }
-        labelTotal.setText(Format.rupiah(Math.max(0, subtotal - (potongan == null ? 0 : potongan.getJumlah()))));
+        totalSaatIni = Math.max(0, subtotal - (potongan == null ? 0 : potongan.getJumlah()));
+        labelTotal.setText(Format.rupiah(totalSaatIni));
         tombolSimpan.setEnabled(!kontrol.isKosong());
         tombolBatal.setEnabled(!kontrol.isKosong() || kontrol.getPelanggan() != null);
+        segarkanKembalian();
         segarkanGrid();
     }
 
@@ -507,11 +567,57 @@ public class PanelTransaksi extends JPanel {
     }
 
     // =====================================================================
+    //  PEMBAYARAN
+    // =====================================================================
+    /** Menandai metode yang dipilih dan menampilkan kolom uang hanya untuk tunai. */
+    private void segarkanPembayaran() {
+        MetodeBayar m = kontrol.getMetode();
+        MetodeBayar[] semua = MetodeBayar.values();
+        for (int i = 0; i < semua.length; i++) {
+            tombolMetode[i].setTerpilih(semua[i] == m);
+        }
+        boolean tunai = m == MetodeBayar.TUNAI;
+        panelTunai.setVisible(tunai);
+        labelKembalian.setVisible(tunai);
+        segarkanKembalian();
+        revalidate();
+        repaint();
+    }
+
+    /** Menampilkan kembalian, atau kekurangan bila uang yang diketik belum cukup. */
+    private void segarkanKembalian() {
+        if (kontrol.getMetode() != MetodeBayar.TUNAI) {
+            return;
+        }
+        String teks = kolomUang.getText().trim();
+        if (teks.isEmpty()) {
+            labelKembalian.setForeground(Tema.TEKS_REDUP);
+            labelKembalian.setText(totalSaatIni > 0 ? "Uang pas, tanpa kembalian" : " ");
+            return;
+        }
+        try {
+            int uang = Format.parseBulat(teks, "Uang diterima");
+            if (uang >= totalSaatIni) {
+                labelKembalian.setForeground(Tema.HIJAU_GELAP);
+                labelKembalian.setText("Kembalian: " + Format.rupiah(uang - totalSaatIni));
+            } else {
+                labelKembalian.setForeground(Tema.BAHAYA);
+                labelKembalian.setText("Uang kurang " + Format.rupiah(totalSaatIni - uang));
+            }
+        } catch (IllegalArgumentException ex) {
+            labelKembalian.setForeground(Tema.BAHAYA);
+            labelKembalian.setText("Masukkan angka saja, contoh 50000");
+        }
+    }
+
+    // =====================================================================
     //  SIMPAN / BATAL
     // =====================================================================
     private void simpan() {
         Pelanggan p = kontrol.getPelanggan();
         try {
+            String uang = kolomUang.getText().trim();
+            kontrol.setUangDiterima(uang.isEmpty() ? null : Format.parseBulat(uang, "Uang diterima"));
             Transaksi t = kontrol.simpan();
 
             // struk dibuat dari data yang baru tersimpan; status promo sudah memuat struk terbaru
@@ -527,6 +633,8 @@ public class PanelTransaksi extends JPanel {
             strukTerakhir = StrukTeks.susun(t, kontrol.getPengguna().getNama(), p, status, kolom);
             idStrukTerakhir = t.getId();
             tombolCetakUlang.setEnabled(true);
+            kolomUang.setText("");
+            segarkanPembayaran();
 
             segarkanKeranjang();
             segarkanPelanggan();
@@ -567,8 +675,10 @@ public class PanelTransaksi extends JPanel {
 
     private void batal() {
         kontrol.batal();
+        kolomUang.setText("");
         kolomPelanggan.setText("");
         segarkanKeranjang();
         segarkanPelanggan();
+        segarkanPembayaran();
     }
 }

@@ -20,6 +20,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import kontrol.KontrolLaporan;
 import kontrol.PusatPerubahan;
+import model.MetodeBayar;
 import model.RingkasanLaporan;
 import util.Format;
 
@@ -33,6 +34,9 @@ public class PanelLaporan extends JPanel {
     private final JLabel nilaiTransaksi = Tema.label("-", Font.BOLD, 22, Tema.TEKS);
     private final JLabel nilaiKlaim = Tema.label("-", Font.BOLD, 22, Tema.TEKS);
     private final JLabel nilaiDiskon = Tema.label("-", Font.BOLD, 22, Tema.TEKS);
+    private final JLabel nilaiTunai = Tema.label("-", Font.BOLD, 18, Tema.TEKS);
+    private final JLabel nilaiQris = Tema.label("-", Font.BOLD, 18, Tema.TEKS);
+    private final JLabel nilaiTransfer = Tema.label("-", Font.BOLD, 18, Tema.TEKS);
     private final GrafikBatang grafik = new GrafikBatang();
     private boolean sudahTampil;
 
@@ -84,7 +88,20 @@ public class PanelLaporan extends JPanel {
         statistik.add(kartuStat("Transaksi", nilaiTransaksi));
         statistik.add(kartuStat("Potongan Promo Harian", nilaiDiskon));
         statistik.add(kartuStat("Promo Struk Diklaim", nilaiKlaim));
-        tengah.add(statistik, BorderLayout.NORTH);
+        JPanel metode = new JPanel(new GridLayout(1, 3, 16, 0));
+        metode.setOpaque(false);
+        metode.add(kartuStat("Diterima via Tunai", nilaiTunai));
+        metode.add(kartuStat("Diterima via QRIS", nilaiQris));
+        metode.add(kartuStat("Diterima via Transfer", nilaiTransfer));
+        JPanel kepala = new JPanel();
+        kepala.setOpaque(false);
+        kepala.setLayout(new BoxLayout(kepala, BoxLayout.Y_AXIS));
+        statistik.setAlignmentX(Component.LEFT_ALIGNMENT);
+        metode.setAlignmentX(Component.LEFT_ALIGNMENT);
+        kepala.add(statistik);
+        kepala.add(Box.createVerticalStrut(12));
+        kepala.add(metode);
+        tengah.add(kepala, BorderLayout.NORTH);
 
         PanelBulat kartuGrafik = new PanelBulat(Color.WHITE, 24, 4);
         kartuGrafik.setLayout(new BorderLayout(0, 10));
@@ -146,6 +163,9 @@ public class PanelLaporan extends JPanel {
             nilaiTransaksi.setText(String.valueOf(r.getJumlahTransaksi()));
             nilaiKlaim.setText(String.valueOf(r.getPromoDiklaim()));
             nilaiDiskon.setText(Format.rupiah(r.getTotalDiskon()));
+            nilaiTunai.setText(Format.rupiah(r.totalMetode(MetodeBayar.TUNAI)));
+            nilaiQris.setText(Format.rupiah(r.totalMetode(MetodeBayar.QRIS)));
+            nilaiTransfer.setText(Format.rupiah(r.totalMetode(MetodeBayar.TRANSFER)));
             grafik.atur(kontrol.terlaris(p[0], p[1]));
             sudahTampil = true;
         } catch (RuntimeException ex) {

@@ -11,11 +11,13 @@ import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
 import model.ItemKeranjang;
+import model.MetodeBayar;
 import model.Pelanggan;
 import model.Pengguna;
 import model.PotonganPromo;
 import model.Produk;
 import model.Transaksi;
+import util.Format;
 
 public class KontrolTransaksi {
 
@@ -28,6 +30,8 @@ public class KontrolTransaksi {
 
     private final Map<String, ItemKeranjang> keranjang = new LinkedHashMap<String, ItemKeranjang>();
     private Pelanggan pelanggan;
+    private MetodeBayar metode = MetodeBayar.TUNAI;
+    private Integer uangDiterima; // null = uang pas
 
     public KontrolTransaksi(Pengguna pengguna, ProdukDAO produkDAO, PelangganDAO pelangganDAO,
             TransaksiDAO transaksiDAO, KontrolPromoHarian promoHarian, PusatPerubahan pusat) {
@@ -148,6 +152,27 @@ public class KontrolTransaksi {
         return Math.max(0, getSubtotal() - getDiskon());
     }
 
+    // ---------- pembayaran ----------
+    public MetodeBayar getMetode() {
+        return metode;
+    }
+
+    public void setMetode(MetodeBayar metode) {
+        this.metode = metode == null ? MetodeBayar.TUNAI : metode;
+        if (this.metode != MetodeBayar.TUNAI) {
+            uangDiterima = null;
+        }
+    }
+
+    /** Uang yang diterima dari pelanggan (tunai). null berarti uang pas. */
+    public void setUangDiterima(Integer uang) {
+        this.uangDiterima = uang;
+    }
+
+    public Integer getUangDiterima() {
+        return uangDiterima;
+    }
+
     public boolean isKosong() {
         return keranjang.isEmpty();
     }
@@ -156,6 +181,8 @@ public class KontrolTransaksi {
     public void batal() {
         keranjang.clear();
         pelanggan = null;
+        metode = MetodeBayar.TUNAI;
+        uangDiterima = null;
     }
 
     // ---------- pelanggan ----------
@@ -194,11 +221,24 @@ public class KontrolTransaksi {
         // Promo dihitung ulang langsung dari basis data saat menyimpan (aturan terbaru), tanpa menelan galat.
         List<ItemKeranjang> item = getKeranjang();
         PotonganPromo promo = promoHarian.terbaik(item, LocalDate.now().getDayOfWeek());
+        int diskon = promo == null ? 0 : promo.getJumlah();
+        int total = Math.max(0, getSubtotal() - diskon);
+
+        // tunai: kosong = uang pas; bila diisi harus cukup. QRIS dan transfer tidak memakai uang diterima.
+        Integer uang = null;
+        if (metode == MetodeBayar.TUNAI) {
+            uang = uangDiterima == null ? total : uangDiterima;
+            if (uang < total) {
+                throw new IllegalStateException("Uang diterima kurang " + Format.rupiah(total - uang));
+            }
+        }
         Transaksi t = new Transaksi(pelanggan == null ? null : pelanggan.getId(), pengguna.getId(), item,
-                promo == null ? 0 : promo.getJumlah(), promo == null ? null : promo.getNama());
+                diskon, promo == null ? null : promo.getNama(), metode, uang);
         t.setId(transaksiDAO.simpan(t));
         keranjang.clear();
         pelanggan = null;
+        metode = MetodeBayar.TUNAI;
+        uangDiterima = null;
         pusat.umumkan(PusatPerubahan.Topik.TRANSAKSI);
         pusat.umumkan(PusatPerubahan.Topik.MENU); // stok menu berkurang
         if (t.getIdPelanggan() != null) {
